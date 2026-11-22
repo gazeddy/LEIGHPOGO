@@ -98,9 +98,12 @@ if active "$V4_SERVICE"; then V4_ACTIVE=1; fi
 [[ -d "$LIVE_DIR/.git" && -d "$V4_DIR/.git" ]] || fail 'Both Git checkouts are required.'
 
 log "Fetching V4 branch; no Git checkout changes on either site yet"
-git -C "$V4_DIR" fetch origin v4
-git -C "$LIVE_DIR" fetch origin v4
-SOURCE_SHA="$(git -C "$V4_DIR" rev-parse origin/v4)"
+# Fetch into an explicit remote-tracking ref in BOTH checkouts.
+# A checkout can have restricted fetch refspecs, where `git fetch origin v4`
+# updates only FETCH_HEAD and leaves origin/v4 undefined.
+git -C "$V4_DIR" fetch origin +refs/heads/v4:refs/remotes/origin/v4
+git -C "$LIVE_DIR" fetch origin +refs/heads/v4:refs/remotes/origin/v4
+SOURCE_SHA="$(git -C "$V4_DIR" rev-parse --verify refs/remotes/origin/v4^{commit})"
 [[ "$SOURCE_SHA" == "$(git -C "$LIVE_DIR" rev-parse origin/v4)" ]] || fail 'Git fetch refs differ.'
 [[ "$(git -C "$V4_DIR" rev-parse HEAD)" == "$SOURCE_SHA" ]] || fail 'Local V4 is behind/ahead of origin/v4; run git pull --ff-only first.'
 [[ -f "$V4_DIR/scripts/merge-v3-into-v4.py" ]] || fail 'V4 merge helper not present locally; pull V4 first.'
