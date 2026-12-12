@@ -1,6 +1,6 @@
 import { currentGiftQr, GIFT_QR_WINDOW_MS, validGiftQr } from "../../lib/giftQr"
 
-describe("24-hour rotating community gift QR", () => {
+describe("short-lived rotating community gift QR", () => {
   const originalSecret = process.env.GIFT_QR_SECRET
   beforeAll(() => { process.env.GIFT_QR_SECRET = "integration-test-only-gift-secret" })
   afterAll(() => {
@@ -8,15 +8,15 @@ describe("24-hour rotating community gift QR", () => {
     else process.env.GIFT_QR_SECRET = originalSecret
   })
 
-  test("same token within one 24-hour window, different token next window", () => {
-    const time = 42 * GIFT_QR_WINDOW_MS + 120000
+  test("same token within one short window, different token next window", () => {
+    const time = 42 * GIFT_QR_WINDOW_MS + 1000
     const first = currentGiftQr(time)
     expect(currentGiftQr(time + 4000).token).toBe(first.token)
     expect(first.expiresAt).toBe(new Date(43 * GIFT_QR_WINDOW_MS).toISOString())
     expect(currentGiftQr(time + GIFT_QR_WINDOW_MS).token).not.toBe(first.token)
   })
 
-  test("expired token cannot be used after rollover", () => {
+  test("expired token cannot be used after two-minute rollover", () => {
     const time = 42 * GIFT_QR_WINDOW_MS + 120000
     const token = currentGiftQr(time).token
     expect(validGiftQr(token, time)).toBe(true)
