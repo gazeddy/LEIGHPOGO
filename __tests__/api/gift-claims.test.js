@@ -66,6 +66,26 @@ test("a claim within 24 hours returns the audited code without allocation", asyn
   }))
   expect(prisma.$executeRaw).not.toHaveBeenCalled()
 })
+test("yesterday's code is hidden during an unexpired 24-hour cooldown", async () => {
+  jest.useFakeTimers().setSystemTime(new Date("2026-12-12T12:00:00Z"))
+  try {
+    prisma.giftClaimAudit.findFirst.mockResolvedValue({
+      ...issued,
+      claimedAt: new Date("2026-12-11T23:00:00Z"),
+    })
+    const res = makeRes()
+    await handler({ method: "POST" }, res)
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      claim: null,
+      canClaim: false,
+      nextClaimAt: new Date("2026-12-12T23:00:00Z"),
+    }))
+    expect(prisma.$executeRaw).not.toHaveBeenCalled()
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
 test("first claim atomically allocates an unclaimed code and stores its audit", async () => {
   const res = makeRes()
   await handler({ method: "POST" }, res)
