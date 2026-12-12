@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { getServerSession } from "next-auth/next"
 import { authOptions } from "../api/auth/[...nextauth]"
 import { validGiftQr } from "../../lib/giftQr"
@@ -9,7 +9,7 @@ export default function CommunityGift({ qrToken, invalidQr }) {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(!invalidQr)
 
-  async function loadCurrentCode() {
+  const loadCurrentCode = useCallback(async () => {
     setBusy(true)
     setError("")
     try {
@@ -29,13 +29,13 @@ export default function CommunityGift({ qrToken, invalidQr }) {
     } finally {
       setBusy(false)
     }
-  }
+  }, [qrToken])
 
   useEffect(() => {
     if (invalidQr) return
     void loadCurrentCode()
     // Deliberately run on a new QR token, not on state changes.
-  }, [invalidQr, qrToken])
+  }, [invalidQr, loadCurrentCode])
 
   return <main className="gift-claim-page">
     <section className="gift-claim-card">
@@ -47,11 +47,11 @@ export default function CommunityGift({ qrToken, invalidQr }) {
         <p>{error}</p>
         <button type="button" disabled={busy} onClick={loadCurrentCode}>Try again</button>
       </div>}
-      {busy && !error && <p className="gift-muted">Retrieving today's code…</p>}
+      {busy && !error && <p className="gift-muted">Retrieving today&apos;s code…</p>}
 
       {gift && !busy && <>
         {gift.claim ? <div className="gift-current">
-          <p className="gift-label">Today's redemption code</p>
+          <p className="gift-label">Today&apos;s redemption code</p>
           <strong className="gift-code">{gift.claim.code}</strong>
           <p className="gift-muted">{gift.claim.batchTitle}</p>
           <div className="gift-actions">
