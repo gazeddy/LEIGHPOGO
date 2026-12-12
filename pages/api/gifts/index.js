@@ -104,14 +104,15 @@ export default async function handler(req, res) {
     const remaining = await prisma.giftCode.count({
       where: { ownerId: null, claimedAt: null, batch: { expiresAt: { gt: new Date() } } },
     })
+    const checkedAt = new Date()
     const nextClaimAt = claim?.claimedAt ? new Date(claim.claimedAt.getTime() + GIFT_COOLDOWN_MS) : null
-    const withinCooldown = Boolean(nextClaimAt && nextClaimAt > new Date())
+    const withinCooldown = Boolean(nextClaimAt && nextClaimAt > checkedAt)
+    // Only today's issued code is visible to the user. Older codes stay solely
+    // in the permanent administrator audit trail, even during a rolling cooldown.
+    const claimedToday = claim?.claimedAt?.toISOString().slice(0, 10) === checkedAt.toISOString().slice(0, 10)
     return res.status(200).json({
       title: "LeighPogo Community Gift",
-      // Display only the active claim, not an old redeemed/expired cooldown code.
-      // Permanent audit records are retained but never advertised as today's gift.
-      // A reused IGN keeps its cooldown without seeing another account's code.
-      claim: withinCooldown && claim?.claimantUserId === ownerId ? responseClaim(claim) : null,
+      claim: withinCooldown && claimedToday && claim?.claimantUserId === ownerId ? responseClaim(claim) : null,
       nextClaimAt: withinCooldown ? nextClaimAt : null,
       canClaim: !withinCooldown,
       remaining,
