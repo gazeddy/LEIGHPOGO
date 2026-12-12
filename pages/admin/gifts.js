@@ -52,7 +52,7 @@ export default function AdminGifts() {
       } catch (error) { if (mounted) setQrError(error.message) }
     }
     refreshQr()
-    const timer = setInterval(refreshQr, 15000)
+    const timer = setInterval(refreshQr, 5000)
     const onFocus = () => refreshQr()
     window.addEventListener("focus", onFocus)
     const tomorrow = new Date()
@@ -186,7 +186,7 @@ export default function AdminGifts() {
     {message && <p>{message}</p>}
     <section style={{ border: "1px solid #888", borderRadius: 8, padding: 16, marginBottom: 20 }}>
       <h2>Rotating community gift QR</h2>
-      <p>This QR and its link expire every 24 hours (at 00:00 UTC). A new QR is generated automatically; saved or printed copies stop working after the expiry. Claim limits remain one code per account per rolling 24 hours.</p>
+      <p>This on-site QR refreshes every two minutes. Old links expire at the time shown below; do not print or share the QR or claim link. Users should sign in before scanning. A photo or forwarded link can still be used briefly while valid. Claim limits remain one code per account per rolling 24 hours.</p>
       {qrError && <p role="alert" className="form-error">{qrError}</p>}
       {giftQr && <>
         <p>Expires: <strong>{new Date(giftQr.expiresAt).toLocaleString("en-GB")}</strong></p>
@@ -199,7 +199,7 @@ export default function AdminGifts() {
           alt="Current 24-hour LeighPogo community gift QR"
           width={240} height={240}
         />
-        <p><a href={"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" + encodeURIComponent((typeof window !== "undefined" ? window.location.origin : "") + giftQr.urlPath)} target="_blank" rel="noreferrer">Open current printable QR</a></p>
+        <p><a href={"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" + encodeURIComponent((typeof window !== "undefined" ? window.location.origin : "") + giftQr.urlPath)} target="_blank" rel="noreferrer">Open current QR (expires quickly)</a></p>
       </>}
       {!giftQr && !qrError && <p>Loading current QR…</p>}
     </section>
