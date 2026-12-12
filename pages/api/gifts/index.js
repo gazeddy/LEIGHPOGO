@@ -105,12 +105,15 @@ export default async function handler(req, res) {
       where: { ownerId: null, claimedAt: null, batch: { expiresAt: { gt: new Date() } } },
     })
     const nextClaimAt = claim?.claimedAt ? new Date(claim.claimedAt.getTime() + GIFT_COOLDOWN_MS) : null
+    const withinCooldown = Boolean(nextClaimAt && nextClaimAt > new Date())
     return res.status(200).json({
       title: "LeighPogo Community Gift",
-      // A reused IGN retains cooldown, but cannot view another account's old code.
-      claim: claim?.claimantUserId === ownerId ? responseClaim(claim) : null,
-      nextClaimAt,
-      canClaim: !nextClaimAt || nextClaimAt <= new Date(),
+      // Display only the active claim, not an old redeemed/expired cooldown code.
+      // Permanent audit records are retained but never advertised as today's gift.
+      // A reused IGN keeps its cooldown without seeing another account's code.
+      claim: withinCooldown && claim?.claimantUserId === ownerId ? responseClaim(claim) : null,
+      nextClaimAt: withinCooldown ? nextClaimAt : null,
+      canClaim: !withinCooldown,
       remaining,
     })
   } catch (error) {
