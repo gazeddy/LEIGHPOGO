@@ -8,6 +8,7 @@ import {
   EVENT_INFOGRAPHIC_WIDTH,
   infographicDateRange,
   prepareEventInfographicAssets,
+  rasterizeEventInfographicSvg,
   type EventInfographicAssets,
 } from "./event-infographic";
 import {
@@ -447,12 +448,5 @@ export async function renderEventInfographicSocialPng(
 ): Promise<Buffer> {
   const assets = await prepareEventInfographicAssets(event, fetchImpl);
   const svg = buildEventInfographicSocialSvg(event, assets);
-  const sharpModule = await import("sharp");
-
-  return sharpModule.default(Buffer.from(svg, "utf8"), {
-    density: 144,
-    limitInputPixels: EVENT_INFOGRAPHIC_WIDTH * EVENT_INFOGRAPHIC_HEIGHT * 4,
-  })
-    .png({ compressionLevel: 8, adaptiveFiltering: true })
-    .toBuffer();
+  return rasterizeEventInfographicSvg(svg);
 }
