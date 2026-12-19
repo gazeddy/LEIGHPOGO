@@ -1,7 +1,7 @@
-import sharp from "sharp";
 import {
   buildEventInfographicSocialSvg,
   infographicPokemonFallbackMark,
+  renderEventInfographicSocialPng,
   summariseInfographicRaidSchedule,
 } from "../../lib/event-infographic-social";
 import type { PokemonGoEventSummary } from "../../lib/events";
@@ -101,13 +101,11 @@ describe("information-led event infographic", () => {
     expect(svg).not.toContain("<text");
   });
 
-  test("rasterizes the path-only infographic to a real 1080 by 1350 PNG", async () => {
-    const svg = buildEventInfographicSocialSvg(fixture());
-    const png = await sharp(Buffer.from(svg, "utf8")).png().toBuffer();
-    const metadata = await sharp(png).metadata();
+  test("rasterizes the path-only infographic through the production PNG renderer", async () => {
+    const png = await renderEventInfographicSocialPng(fixture());
 
-    expect(metadata.format).toBe("png");
-    expect(metadata.width).toBe(1080);
-    expect(metadata.height).toBe(1350);
-  });
+    expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(png.readUInt32BE(16)).toBe(2160);
+    expect(png.readUInt32BE(20)).toBe(2700);
+  }, 15_000);
 });
