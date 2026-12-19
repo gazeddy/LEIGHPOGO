@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type {
@@ -444,13 +445,49 @@ export async function prepareEventInfographicAssets(
   };
 }
 
-export async function renderEventInfographicPng(
-  event: PokemonGoEventSummary,
-  fetchImpl: typeof fetch = fetch,
-): Promise<Buffer> {
-  const assets = await prepareEventInfographicAssets(event, fetchImpl);
-  const svg = buildEventInfographicSvg(event, assets);
-  const sharpModule = await import("sharp");
+// Sharp's prebuilt Linux x64 binaries require x86-64-v2. Older hosts can
+// render the same SVG with Debian's system librsvg, without rebuilding Sharp.
+function renderWithSystemRsvg(svg: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      "rsvg-convert",
+      [
+        "--format=png",
+        `--width=${EVENT_INFOGRAPHIC_WIDTH * 2}`,
+        `--height=${EVENT_INFOGRAPHIC_HEIGHT * 2}`,
+      ],
+      { encoding: "buffer", timeout: 60_000, maxBuffer: 32 * 1024 * 1024 },
+      (error, stdout) => {
+        if (error) {
+          if (error.code === "ENOENT") {
+            reject(new Error(
+              "Sharp is unavailable on this server and rsvg-convert is not installed. " +
+              "Install the system renderer with: sudo apt install librsvg2-bin",
+              { cause: error },
+            ));
+          } else {
+            reject(new Error(`System infographic renderer failed: ${error.message}`, { cause: error }));
+          }
+          return;
+        }
+        resolve(stdout);
+      },
+    );
+    // A missing or failed executable can close stdin before all SVG data is
+    // written. execFile's callback reports that failure; avoid an unhandled EPIPE.
+    child.stdin?.on("error", () => undefined);
+    child.stdin?.end(svg, "utf8");
+  });
+}
+
+export async function rasterizeEventInfographicSvg(svg: string): Promise<Buffer> {
+  let sharpModule: typeof import("sharp");
+  try {
+    sharpModule = await import("sharp");
+  } catch (error) {
+    if (process.platform !== "linux") throw error;
+    return renderWithSystemRsvg(svg);
+  }
 
   return sharpModule.default(Buffer.from(svg, "utf8"), {
     density: 144,
@@ -458,6 +495,15 @@ export async function renderEventInfographicPng(
   })
     .png({ compressionLevel: 8, adaptiveFiltering: true })
     .toBuffer();
+}
+
+export async function renderEventInfographicPng(
+  event: PokemonGoEventSummary,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Buffer> {
+  const assets = await prepareEventInfographicAssets(event, fetchImpl);
+  const svg = buildEventInfographicSvg(event, assets);
+  return rasterizeEventInfographicSvg(svg);
 }
 
 export function infographicFilename(event: Pick<PokemonGoEventSummary, "eventID">): string {
